@@ -36,6 +36,17 @@ form{display:flex;gap:8px;margin-top:8px}form input{flex:1}
 .row{display:flex;justify-content:space-between;align-items:baseline}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
 select{width:100%;background:var(--panel)}
+[hidden]{display:none!important}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1.5px solid var(--line)}
+.tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;margin-bottom:-1.5px;padding:0 4px}
+.tabs button[aria-selected=true]{border-bottom-color:var(--ink)}.tabs button[aria-selected=false]{color:var(--soft)}
+.pane{display:flex;flex-direction:column;gap:20px}
+#bom ul{list-style:none;margin:0;padding:0}
+#bom li{display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--line);padding-block:10px}
+#bom label.k{display:grid;place-items:center;width:44px;height:44px;margin-left:-10px;cursor:pointer}
+#bom input{width:20px;height:20px;margin:0;accent-color:var(--ink)}
+#bom li b{display:block;line-height:1.3}#bom li.got b{text-decoration:line-through;color:var(--soft)}
+#bom a{color:inherit;font-weight:600;display:inline-block;padding-block:8px;text-underline-offset:3px}
 p.s{margin:6px 0 0;font-size:14px;color:var(--soft)}
 #msg{min-height:20px}
 @media(max-width:680px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:54% minmax(0,1fr)}aside{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}h1{font-size:26px}#hint{font-size:14px;bottom:8px}.tag{font-size:13px;padding:2px 8px}.tag b{font-size:14px}}
@@ -48,12 +59,16 @@ p.s{margin:6px 0 0;font-size:14px;color:var(--soft)}
 <p id="hint">Draw on the sheet. Drag the desk to look around.</p></div>
 <aside>
 <h1>Marker plotter arm</h1>
+<div class="tabs" role="tablist"><button role="tab" id="t-ctl" aria-controls="ctl" aria-selected="true">Controls</button><button role="tab" id="t-bom" aria-controls="bom" aria-selected="false">Bill of materials</button></div>
+<div class="pane" id="ctl" role="tabpanel" aria-labelledby="t-ctl">
 <section><h2>Drawing</h2><div class="grid" id="arts"></div>
 <form id="tf"><input type="text" id="words" maxlength="30" value="Hello maker" aria-label="Words to write"><button>Write</button></form></section>
 <section class="grid"><button id="pause">Pause</button><button id="undo">Undo stroke</button><button id="clear">New sheet</button><button id="gcode">Copy G-code</button><p class="s" id="msg" role="status" style="grid-column:1/-1;margin:0"></p></section>
 <section><h2>Marker</h2><div id="inks"></div></section>
 <section><div class="row"><h2 style="margin:0"><label for="speed">Pen speed</label></h2><span id="sv"></span></div><input type="range" id="speed" min="20" max="320" step="10" value="110"></section>
 <section><h2><label for="micro">Microstepping</label></h2><select id="micro"><option value="16">1/16 step, smooth</option><option value="4">1/4 step</option><option value="1">Full step, jagged</option></select><p class="s" id="res"></p></section>
+</div>
+<div class="pane" id="bom" role="tabpanel" aria-labelledby="t-bom" hidden><div><div class="row"><h2 style="margin:0">Parts to buy</h2><span id="got"></span></div><p class="s">Parts picked by their listed specs. Check price, pack size and shipping on Amazon before you order.</p></div><div id="parts"></div></div>
 </aside></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -199,6 +214,34 @@ function setInk(i){ink=INKS[i][0];M.ink.color.copy(col(ink));[...$('#inks').chil
 $('#inks').onclick=e=>{const i=[...$('#inks').children].indexOf(e.target);if(i>=0)setInk(i)};setInk(0);
 $('#speed').oninput=e=>{vmax=+e.target.value;$('#sv').textContent=vmax+' mm/s'};$('#speed').oninput({target:$('#speed')});
 $('#micro').onchange=e=>{micro=+e.target.value;$('#res').textContent=`One step moves the marker up to ${(2*PI/sprB()*L2).toFixed(2)} mm at the direct-drive elbow and ${(2*PI/sprA()*266).toFixed(2)} mm at the 3:1 belted shoulder.`};$('#micro').onchange({target:$('#micro')});
+// bill of materials
+const az=a=>'https://www.amazon.com/dp/'+a,find=q=>'https://www.amazon.com/s?k='+q.replace(/ /g,'+');
+const BOM=[['Motion',[
+['m1',1,'NEMA 17 stepper, 40 mm body','Shoulder. 1.5 A, 5 mm shaft.',az('B07QMMGB2Z')],
+['m2',1,'NEMA 17 pancake stepper, 23 mm body','Elbow. Lighter than the 40 mm motor in the model, because it rides on the arm.',az('B0B93MHKPX')],
+['sv',1,'SG90 micro servo','Pen lift. Pack of 2, so you get a spare.',az('B0DFKPVRC2')],
+['gt',1,'GT2 pulley kit, 60T and 20T, 200 mm belt','Shoulder 3:1 drive, 5 mm bores. Set the shaft centres about 59 mm apart.',az('B0B2LW9CYB')]]],
+['Joints and pen lift',[
+['fc',1,'5 mm rigid flange coupling','Clamps the elbow motor shaft to the forearm.',az('B07PLB2P4W')],
+['bb',4,'625ZZ ball bearing, 5 x 16 x 5 mm','Two for the shoulder shaft, two to support the forearm.',az('B0D12K2FSN')],
+['lm',2,'LM5UU linear bearing','Marker carriage.',az('B07H94YKQQ')],
+['rd',1,'5 mm smooth steel rod, about 300 mm','Cut two 70 mm guide rods and the shoulder shaft from it.',find('5mm linear shaft rod 300mm')]]],
+['Electronics',[
+['cn',1,'Uno R3, CNC shield V3 and A4988 drivers','Set each driver current limit to suit its motor.',az('B0HFCL17TC')],
+['ps',1,'12 V 5 A power adapter','Powers the motor side of the shield.',az('B0711Q5B49')],
+['bj',1,'Barrel jack to screw terminal adapter','Connects the adapter to the shield.',find('5.5x2.1mm female barrel jack screw terminal adapter')],
+['cb',1,'Stepper and servo extension cables, 1 m','Long enough for the elbow to swing freely.',find('1m stepper motor extension cable XH2.54 4 pin')]]],
+['Body and drawing',[
+['pl',1,'PLA or PETG filament, 1 kg','Base, two arms and marker carriage.',find('PETG filament 1.75mm 1kg')],
+['m3',1,'M3 screw, nut and heat-set insert kit','Motor mounts and joints.',find('M3 screw nut heat set insert kit')],
+['mk',1,'Bullet-tip markers','Match the carriage bore to the barrel. The model uses about 14 mm.',find('bullet tip markers set')],
+['pp',1,'A5 paper and masking tape','The sheet is 210 x 148 mm.',find('A5 blank paper')]]]];
+let have={};try{have=JSON.parse(localStorage.getItem('plotter-parts'))||{}}catch{}
+$('#parts').innerHTML=BOM.map(([g,l])=>`<h2 style="margin:16px 0 6px">${g}</h2><ul>`+l.map(([k,n,t,d,u])=>`<li><label class="k"><input type="checkbox" id="p-${k}" aria-label="Have: ${t}"></label><div><b>${n} × ${t}</b><p class="s" style="margin:2px 0 0">${d}</p><a href="${u}" target="_blank" rel="noopener">${u.includes('/dp/')?'View on Amazon':'Search Amazon'}</a></div></li>`).join('')+'</ul>').join('');
+function tally(){const b=[...$('#parts').querySelectorAll('input')];b.forEach(i=>i.closest('li').classList.toggle('got',i.checked));$('#got').textContent=b.filter(i=>i.checked).length+' of '+b.length+' ready'}
+for(const i of $('#parts').querySelectorAll('input'))i.checked=!!have[i.id];tally();
+$('#parts').onchange=e=>{have[e.target.id]=e.target.checked;tally();try{localStorage.setItem('plotter-parts',JSON.stringify(have))}catch{}};
+for(const n of['ctl','bom'])$('#t-'+n).onclick=()=>{for(const m of['ctl','bom']){$('#'+m).hidden=m!==n;$('#t-'+m).setAttribute('aria-selected',m===n)}$('aside').scrollTop=0};
 // draw on the sheet by hand
 const ray=new T.Raycaster(),el=ren.domElement;let hand=null;
 function hit(e,clamp){const r=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);const p=ray.ray.intersectPlane(new T.Plane(V(0,1,0),-.6),V());if(!p)return;const x=p.x+PW/2,y=p.z-PZ;if(!clamp&&(x<0||y<0||x>PW||y>PH))return;

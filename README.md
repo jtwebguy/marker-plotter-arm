@@ -12,8 +12,14 @@ setting changes the line quality.
 
 ## Run it
 
-Open `index.html` in a browser. It needs an internet connection, because three.js r128,
+Live page: https://jtwebguy.github.io/marker-plotter-arm/
+
+Or open `index.html` in a browser. It needs an internet connection, because three.js r128,
 OrbitControls and the font load from CDNs.
+
+## Parts
+
+The Bill of materials tab lists the parts with Amazon links. Ticked parts are remembered in your browser.
 
 ## Dimensions
 
